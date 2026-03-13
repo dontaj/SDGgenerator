@@ -1,0 +1,491 @@
+// ============================================================
+//  SDG Generator – content.js
+//  Extracts visible page text, scores it against all 17 UN
+//  Sustainable Development Goals using keyword matching, and
+//  injects a collapsible sidebar showing the ranked results.
+// ============================================================
+
+"use strict";
+
+// ----------------------------------------------------------
+// 1)  SDG meta-data and keyword lists
+// ----------------------------------------------------------
+const SDG_META = [
+  {
+    id: 1,
+    label: "No Poverty",
+    colour: "#E5243B",
+    keywords: [
+      "poverty", "poor", "income inequality", "extreme poverty",
+      "social protection", "basic needs", "destitution", "livelihood",
+      "welfare", "hunger relief", "economic hardship", "financial aid"
+    ]
+  },
+  {
+    id: 2,
+    label: "Zero Hunger",
+    colour: "#DDA63A",
+    keywords: [
+      "hunger", "food security", "malnutrition", "famine", "agriculture",
+      "crop yield", "sustainable farming", "food production", "nutrition",
+      "starvation", "food access", "rural development"
+    ]
+  },
+  {
+    id: 3,
+    label: "Good Health and Well-being",
+    colour: "#4C9F38",
+    keywords: [
+      "health", "well-being", "disease", "mortality", "vaccination",
+      "mental health", "pandemic", "epidemic", "healthcare", "medicine",
+      "hospital", "universal health coverage", "maternal health", "child mortality"
+    ]
+  },
+  {
+    id: 4,
+    label: "Quality Education",
+    colour: "#C5192D",
+    keywords: [
+      "education", "school", "learning", "literacy", "teaching",
+      "university", "skill development", "vocational training", "curriculum",
+      "teacher", "dropout", "scholarship", "inclusive education"
+    ]
+  },
+  {
+    id: 5,
+    label: "Gender Equality",
+    colour: "#FF3A21",
+    keywords: [
+      "gender equality", "women empowerment", "female", "gender-based violence",
+      "discrimination", "sexism", "women rights", "feminist", "girl",
+      "patriarchy", "sexual harassment", "reproductive rights", "gender gap"
+    ]
+  },
+  {
+    id: 6,
+    label: "Clean Water and Sanitation",
+    colour: "#26BDE2",
+    keywords: [
+      "water", "sanitation", "clean water", "drinking water", "sewage",
+      "wastewater", "hygiene", "water scarcity", "water quality",
+      "irrigation", "groundwater", "water pollution", "WASH"
+    ]
+  },
+  {
+    id: 7,
+    label: "Affordable and Clean Energy",
+    colour: "#FCC30B",
+    keywords: [
+      "renewable energy", "solar", "wind energy", "clean energy",
+      "electricity access", "fossil fuels", "energy efficiency",
+      "hydropower", "bioenergy", "energy poverty", "off-grid",
+      "carbon emissions", "energy transition"
+    ]
+  },
+  {
+    id: 8,
+    label: "Decent Work and Economic Growth",
+    colour: "#A21942",
+    keywords: [
+      "employment", "job", "economic growth", "GDP", "labor rights",
+      "unemployment", "fair wages", "workforce", "entrepreneurship",
+      "trade", "productivity", "decent work", "human trafficking",
+      "child labour", "forced labour"
+    ]
+  },
+  {
+    id: 9,
+    label: "Industry, Innovation and Infrastructure",
+    colour: "#FD6925",
+    keywords: [
+      "infrastructure", "innovation", "industry", "manufacturing",
+      "technology", "research and development", "digitalization",
+      "connectivity", "broadband", "industrialization", "small business",
+      "supply chain", "sustainable industry"
+    ]
+  },
+  {
+    id: 10,
+    label: "Reduced Inequalities",
+    colour: "#DD1367",
+    keywords: [
+      "inequality", "income disparity", "social exclusion", "discrimination",
+      "migration", "refugee", "equity", "marginalised", "marginalised groups",
+      "wealth gap", "minority", "inclusion", "human rights"
+    ]
+  },
+  {
+    id: 11,
+    label: "Sustainable Cities and Communities",
+    colour: "#FD9D24",
+    keywords: [
+      "urban", "city", "sustainable city", "housing", "slum",
+      "public transport", "urbanisation", "smart city", "heritage",
+      "disaster risk", "community", "resilient city", "green spaces"
+    ]
+  },
+  {
+    id: 12,
+    label: "Responsible Consumption and Production",
+    colour: "#BF8B2E",
+    keywords: [
+      "consumption", "production", "waste", "recycling", "circular economy",
+      "sustainable consumption", "food waste", "plastic", "eco-design",
+      "overconsumption", "supply chain sustainability", "green procurement"
+    ]
+  },
+  {
+    id: 13,
+    label: "Climate Action",
+    colour: "#3F7E44",
+    keywords: [
+      "climate change", "global warming", "greenhouse gas", "carbon",
+      "emissions", "carbon footprint", "adaptation", "mitigation",
+      "Paris agreement", "net zero", "climate policy", "climate crisis",
+      "sea level", "extreme weather"
+    ]
+  },
+  {
+    id: 14,
+    label: "Life Below Water",
+    colour: "#0A97D9",
+    keywords: [
+      "ocean", "marine", "sea", "coral reef", "overfishing", "fish",
+      "plastic pollution", "ocean acidification", "coastal", "blue economy",
+      "aquaculture", "maritime", "deep sea"
+    ]
+  },
+  {
+    id: 15,
+    label: "Life on Land",
+    colour: "#56C02B",
+    keywords: [
+      "biodiversity", "forest", "deforestation", "wildlife", "ecosystem",
+      "land degradation", "desertification", "soil", "endangered species",
+      "habitat", "reforestation", "nature conservation", "poaching"
+    ]
+  },
+  {
+    id: 16,
+    label: "Peace, Justice and Strong Institutions",
+    colour: "#00689D",
+    keywords: [
+      "peace", "justice", "governance", "corruption", "rule of law",
+      "democracy", "human rights", "violence", "crime", "terrorism",
+      "transparency", "accountability", "inclusive society", "conflict"
+    ]
+  },
+  {
+    id: 17,
+    label: "Partnerships for the Goals",
+    colour: "#19486A",
+    keywords: [
+      "partnership", "international cooperation", "global goals",
+      "financing for development", "technology transfer", "capacity building",
+      "aid", "multilateral", "trade agreements", "SDG", "sustainable development",
+      "global governance", "North-South cooperation"
+    ]
+  }
+];
+
+// ----------------------------------------------------------
+// 2)  Text extraction helpers
+// ----------------------------------------------------------
+
+/**
+ * Returns the visible text content of the page, cleaned up.
+ */
+function getPageText() {
+  const blacklist = new Set([
+    "SCRIPT", "STYLE", "NOSCRIPT", "IFRAME", "OBJECT", "EMBED"
+  ]);
+
+  function walk(node, parts) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const t = node.textContent.trim();
+      if (t) parts.push(t);
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    if (blacklist.has(node.tagName)) return;
+
+    const style = window.getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") return;
+
+    node.childNodes.forEach(child => walk(child, parts));
+  }
+
+  const parts = [];
+  walk(document.body, parts);
+  return parts.join(" ").toLowerCase();
+}
+
+/**
+ * Returns word-count of `text` (simple whitespace split).
+ */
+function wordCount(text) {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+// ----------------------------------------------------------
+// 3)  Scoring engine
+// ----------------------------------------------------------
+
+/**
+ * Scores the page text against every SDG and returns an array of
+ * { sdg, score, matches } objects sorted by score descending.
+ */
+function scoreText(text) {
+  const results = SDG_META.map(sdg => {
+    const matches = [];
+    sdg.keywords.forEach(kw => {
+      const re = new RegExp("\\b" + kw.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&") + "\\b", "gi");
+      const found = text.match(re);
+      if (found) matches.push({ keyword: kw, count: found.length });
+    });
+
+    const rawScore = matches.reduce((s, m) => s + m.count, 0);
+    return { sdg, score: rawScore, matches };
+  });
+
+  results.sort((a, b) => b.score - a.score);
+  return results;
+}
+
+/**
+ * Normalise scores to [0, 100] relative to the highest scorer.
+ */
+function normaliseScores(results) {
+  const max = results[0]?.score ?? 0;
+  if (max === 0) return results.map(r => ({ ...r, normScore: 0 }));
+  return results.map(r => ({ ...r, normScore: Math.round((r.score / max) * 100) }));
+}
+
+// ----------------------------------------------------------
+// 4)  Build page summary
+// ----------------------------------------------------------
+
+function buildPageSummary(text) {
+  const wc = wordCount(text);
+  return `~${wc.toLocaleString()} words analysed`;
+}
+
+// ----------------------------------------------------------
+// 5)  UI – sidebar
+// ----------------------------------------------------------
+
+const SIDEBAR_ID = "sdg-generator-sidebar";
+
+function createSidebar(results, pageSummary) {
+  // Remove existing sidebar if any
+  const existing = document.getElementById(SIDEBAR_ID);
+  if (existing) existing.remove();
+
+  const top5 = results.slice(0, 5);
+
+  const sidebar = document.createElement("div");
+  sidebar.id = SIDEBAR_ID;
+  sidebar.setAttribute("role", "complementary");
+  sidebar.setAttribute("aria-label", "SDG Generator Results");
+
+  sidebar.style.cssText = `
+    position: fixed;
+    top: 60px;
+    right: 0;
+    width: 320px;
+    max-height: 80vh;
+    overflow-y: auto;
+    background: #fff;
+    border-left: 4px solid #009edb;
+    box-shadow: -4px 0 16px rgba(0,0,0,0.18);
+    z-index: 2147483647;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px;
+    color: #222;
+    border-radius: 8px 0 0 8px;
+    transition: transform 0.3s ease;
+  `;
+
+  // --- Header ---
+  const header = document.createElement("div");
+  header.style.cssText = `
+    background: #009edb;
+    color: #fff;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-radius: 4px 0 0 0;
+    cursor: pointer;
+  `;
+  header.innerHTML = `
+    <span style="font-weight:700;font-size:14px;">🌍 SDG Generator</span>
+    <button id="sdg-close-btn" aria-label="Close" style="
+      background:transparent;border:none;color:#fff;font-size:18px;
+      cursor:pointer;line-height:1;padding:0 4px;">✕</button>
+  `;
+
+  // --- Summary line ---
+  const summary = document.createElement("p");
+  summary.style.cssText = "margin:0;padding:8px 14px 4px;color:#555;font-size:11px;border-bottom:1px solid #eee;";
+  summary.textContent = pageSummary;
+
+  // --- Results list ---
+  const list = document.createElement("ul");
+  list.style.cssText = "list-style:none;margin:0;padding:8px 0;";
+
+  if (results[0].score === 0) {
+    const li = document.createElement("li");
+    li.style.cssText = "padding:12px 14px;color:#777;";
+    li.textContent = "No SDG-related content detected on this page.";
+    list.appendChild(li);
+  } else {
+    top5.forEach((r, idx) => {
+      const li = document.createElement("li");
+      li.style.cssText = `
+        padding: 8px 14px;
+        border-bottom: 1px solid #f3f3f3;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      `;
+
+      const titleRow = document.createElement("div");
+      titleRow.style.cssText = "display:flex;align-items:center;gap:8px;";
+
+      const badge = document.createElement("span");
+      badge.style.cssText = `
+        background:${r.sdg.colour};
+        color:#fff;
+        border-radius:4px;
+        padding:2px 7px;
+        font-weight:700;
+        font-size:11px;
+        min-width:32px;
+        text-align:center;
+      `;
+      badge.textContent = `SDG ${r.sdg.id}`;
+
+      const name = document.createElement("span");
+      name.style.cssText = "font-weight:600;font-size:12px;";
+      name.textContent = r.sdg.label;
+
+      titleRow.appendChild(badge);
+      titleRow.appendChild(name);
+
+      // Score bar
+      const barWrap = document.createElement("div");
+      barWrap.style.cssText = "background:#eee;border-radius:4px;height:6px;width:100%;";
+      const barFill = document.createElement("div");
+      barFill.style.cssText = `
+        background:${r.sdg.colour};
+        width:${r.normScore}%;
+        height:6px;
+        border-radius:4px;
+        transition:width 0.5s ease;
+      `;
+      barWrap.appendChild(barFill);
+
+      const scoreLabel = document.createElement("span");
+      scoreLabel.style.cssText = "font-size:10px;color:#888;";
+      scoreLabel.textContent = `Score: ${r.score} (${r.normScore}/100)  |  Keywords matched: ${r.matches.length}`;
+
+      li.appendChild(titleRow);
+      li.appendChild(barWrap);
+      li.appendChild(scoreLabel);
+
+      if (idx === 0) {
+        li.style.background = "#f0faff";
+      }
+
+      list.appendChild(li);
+    });
+
+    // "Show all" toggle
+    if (results.length > 5) {
+      const toggleWrap = document.createElement("li");
+      toggleWrap.style.cssText = "padding:6px 14px;";
+      const toggleBtn = document.createElement("button");
+      toggleBtn.style.cssText = `
+        background:none;border:1px solid #009edb;color:#009edb;
+        border-radius:4px;padding:3px 10px;cursor:pointer;font-size:11px;
+      `;
+      toggleBtn.textContent = "Show all 17 SDGs";
+      let expanded = false;
+
+      const allList = document.createElement("ul");
+      allList.style.cssText = "list-style:none;margin:4px 0 0;padding:0;display:none;";
+
+      results.slice(5).forEach(r => {
+        const li2 = document.createElement("li");
+        li2.style.cssText = "padding:6px 0;display:flex;align-items:center;gap:6px;";
+        const b2 = document.createElement("span");
+        b2.style.cssText = `
+          background:${r.sdg.colour};color:#fff;border-radius:3px;
+          padding:1px 5px;font-size:10px;font-weight:700;min-width:28px;text-align:center;
+        `;
+        b2.textContent = `${r.sdg.id}`;
+        const n2 = document.createElement("span");
+        n2.style.cssText = "font-size:11px;";
+        n2.textContent = `${r.sdg.label}  (${r.score})`;
+        li2.appendChild(b2);
+        li2.appendChild(n2);
+        allList.appendChild(li2);
+      });
+
+      toggleBtn.addEventListener("click", () => {
+        expanded = !expanded;
+        allList.style.display = expanded ? "block" : "none";
+        toggleBtn.textContent = expanded ? "Show less" : "Show all 17 SDGs";
+      });
+
+      toggleWrap.appendChild(toggleBtn);
+      toggleWrap.appendChild(allList);
+      list.appendChild(toggleWrap);
+    }
+  }
+
+  sidebar.appendChild(header);
+  sidebar.appendChild(summary);
+  sidebar.appendChild(list);
+
+  document.body.appendChild(sidebar);
+
+  // Close / collapse
+  document.getElementById("sdg-close-btn").addEventListener("click", e => {
+    e.stopPropagation();
+    sidebar.remove();
+  });
+}
+
+// ----------------------------------------------------------
+// 6)  Main entry-point
+// ----------------------------------------------------------
+
+function runSDGAnalysis() {
+  try {
+    const text   = getPageText();
+    const raw    = scoreText(text);
+    const scored = normaliseScores(raw);
+    const summary = buildPageSummary(text);
+    createSidebar(scored, summary);
+  } catch (err) {
+    console.error("[SDG Generator] Analysis failed:", err);
+  }
+}
+
+// Listen for messages from the popup / background
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg.action === "run_sdg_analysis") {
+    runSDGAnalysis();
+    sendResponse({ status: "ok" });
+  }
+  return true; // keep message channel open
+});
+
+// Auto-run once DOM is ready
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", runSDGAnalysis);
+} else {
+  runSDGAnalysis();
+}
